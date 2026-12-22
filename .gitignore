@@ -1,9 +1,17 @@
 *.iml
 .gradle
 /local.properties
-.idea
+/.idea
 .DS_Store
 build
+/app/build
 /captures
 .externalNativeBuild
 .cxx
+
+# Bundled speech models — about 1.5 GB, not stored in git.
+# Run scripts/fetch-models.sh to download them.
+/app/src/main/assets/models/
+
+# Local APK archive. Releases are published on GitHub Releases.
+/releases/

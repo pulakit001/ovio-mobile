@@ -1,67 +1,102 @@
-  # Ovio Transcribe — real-time Parakeet ASR on Android, fully offline
+<div align="center">
 
-An Android app that runs **NVIDIA Parakeet TDT 0.6B** (ONNX, int8) **locally on the device**
-and transcribes your speech **in real time** as you talk. The model is downloaded once from
-within the app; after that, transcription works with **no internet at all** — audio never
-leaves the phone.
+<img src="app/src/main/res/drawable-nodpi/ovio_logo.png" width="80" alt="Ovio Mobile" />
 
-Built on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (prebuilt JNI `AAR`) with a
-Jetpack Compose UI.
+# Ovio Mobile
 
-## How to run
+**Records your meetings, transcribes them, writes the notes.**
 
-### With Android Studio
-1. Open this folder (`gradle wrapper + local.properties` are already there).
-2. Let it sync (Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21).
-3. Run the `app` configuration on a device or emulator (`arm64-v8a` phones / `x86_64` emulator).
+On your phone. No account, no cloud.
 
-### From the command line
+[![Download](https://img.shields.io/github/v/release/pulakit001/ovio-mobile?style=flat&label=download&labelColor=111111&color=C6F55F)](https://github.com/pulakit001/ovio-mobile/releases/latest)
+[![License](https://img.shields.io/github/license/pulakit001/ovio-mobile?style=flat&labelColor=111111&color=C6F55F)](LICENSE)
+
+Android 8.0+ · arm64 phones
+
+</div>
+
+Ovio Mobile is its own project, separate from
+[Ovio Desktop](https://github.com/pulakit001/ovio). It has its own code and its
+own releases. The idea is different: the phone is the computer. The speech
+models travel inside the APK, so the app works with no internet and no setup
+download.
+
+## What it does
+
+- **Live transcription** on the phone with bundled speech models.
+- **Translation to English** for Hindi, Kannada and other languages (ML Kit
+  translation, runs on the phone).
+- **Notes** from the transcript: an offline notes writer on the phone, or free
+  OpenRouter models if you add your own key.
+- **Library** with folders and recordings, kept in the app's own storage.
+- Audio, transcripts and notes stay on the phone.
+
+## Install
+
+Download the latest APK from
+[Releases](https://github.com/pulakit001/ovio-mobile/releases/latest) and install
+it on a 64-bit Android phone (Android 8.0 or newer).
+
 ```bash
+adb install Ovio-mobile-v1.9.2.apk
+```
+
+The APK is large (about 1.6 GB) because the speech models travel inside it. It
+needs about 3.2 GB of free space to install. It is a debug build, not a Play
+Store build.
+
+## Build it yourself
+
+You need JDK 17 or newer, the Android SDK (compile SDK 35, build tools 35) and
+about 6 GB of free disk space.
+
+The speech models are not in git. Download them once:
+
+```bash
+./scripts/fetch-models.sh
 ./gradlew :app:assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
-```
-(`JAVA_HOME` must be a JDK 17+; e.g. Android Studio's embedded JBR. The sherpa-onnx
-runtime is vendored at `app/libs/sherpa-onnx-2.0.1.aar`, so no extra setup is needed.)
-
-## Using the app
-1. **Setup** screen → pick **Parakeet TDT 0.6B v2 (English)** or **v3 (English + 24 European
-   languages)** and hit *Download* (≈482 / 487 MB; per-file progress is shown).
-   The 644 KB *Silero VAD* file is fetched together with it.
-2. Tap **Start transcribing**, grant the microphone when asked.
-3. Tap the mic — talk. Text appears live (a dim italic preview updates as you speak and gets
-   "confirmed" every time a speech segment ends). Use copy/save to keep the transcript.
-
-## How real-time works with an offline model
-Parakeet TDT is an offline (non-streaming) model, so the app uses the same
-*simulated streaming* architecture as the official sherpa-onnx Parakeet Android apps:
-
-```
-mic (16 kHz mono) → Silero VAD → speech segments → Parakeet TDT (offline decode)
-                        │
-                        └─ while you keep talking: the last ~12 s are re-decoded
-                           every 2.5 s and shown as a live "partial" transcript
 ```
 
-- One worker thread performs VAD feeding and decoding strictly in order, so confirmed text
-  arrives chronologically.
-- Every finished speech segment (Silero splits at pauses, max 20 s per segment) is decoded
-  once, for good, into a confirmed paragraph.
-- Tunables are in `StreamingRecognizer`: `PREVIEW_INTERVAL_MS`, `PREVIEW_WINDOW_SECONDS`,
-  VAD `threshold` / `minSilenceDuration` / `maxSpeechDuration`, `asrThreads`.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. You can also
+open this folder in Android Studio and run the `app` configuration.
 
-## Where models live on the device
-`filesDir/models/<model-dir>/encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`,
-`tokens.txt` and `models/silero_vad.onnx`. Removing a model in Setup deletes the files.
+### Models inside the APK
+
+| Model | Use | Size |
+|---|---|---|
+| Qwen3-ASR 0.6B (int8 ONNX) | Hindi, Hinglish, Kannada, 30 languages | about 941 MB |
+| Parakeet TDT 0.6B v3 (int8 ONNX) | English + 24 European languages | about 670 MB |
+| Silero VAD | splits speech into segments | 643 KB |
+
+The app copies the models out of the APK on first use. There is no download
+inside the app.
+
+## Releases
+
+Releases live in this repository only. Push a tag `ovio-mobile-vX.Y` (for
+example `ovio-mobile-v1.9.2`) and the workflow in
+`.github/workflows/release.yml` builds the APK and attaches it to a GitHub
+Release. Built APKs are also kept in the local `releases/` folder (not
+committed to git).
+
+## Repository layout
+
+- `app/` — the Android app (Kotlin, Jetpack Compose, package `com.ovio.transcribe`).
+- `scripts/fetch-models.sh` — downloads the bundled speech models from the
+  k2-fsa sherpa-onnx release page.
+- `.github/workflows/release.yml` — builds the APK and publishes a release on a
+  tag push.
+- `legacy/prototype-1.0/` — the first standalone Android prototype (archived).
+- Branch `legacy-capacitor` (tag `ovio-mobile-v1.6`) — the older Capacitor web
+  app version, kept for history.
 
 ## Credits
-- [NVIDIA Parakeet](https://huggingface.co/nvidia) — the ASR models.
-- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) by k2-fsa — ONNX runtime plumbing,
-  Kotlin API and prebuilt Android AAR; model exports maintained by @csukuangfj.
+
+- [NVIDIA Parakeet](https://huggingface.co/nvidia) and
+  [Qwen3-ASR](https://huggingface.co/Qwen) — the speech models.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — on-device runtime.
 - [Silero VAD](https://github.com/snakers4/silero-vad) — voice activity detection.
 
-## Nice next steps
-- Timestamped/auto-punctuation settings, language picker for v3 (`OfflineWhisperModelConfig`
-  style per-language prompts don't apply here, but v3 auto-detects language).
-- Save/share session audio (already have VAD segments to cut on).
-- Hotwords (`hotwordsFile` / `hotwordsScore`) or a domain lexicon.
-- XNNPACK/delegate provider: `provider = "cpu"` today, `qnn` when targeting NPU builds.
+## License
+
+MIT, copyright Snippetz Labs. See [LICENSE](LICENSE).
